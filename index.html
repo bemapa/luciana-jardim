@@ -218,7 +218,7 @@ body.adm #loja{display:none}body.adm #gestao{display:block}
     <div id="lkForm" style="display:grid;gap:12px">
       <p style="margin:0;color:var(--soft)">Entre para cadastrar e editar os produtos.</p>
       <button class="b alt" id="gGo"><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.6l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.8 6C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.3 5.7c4.3-4 7-9.9 7-17.1z"/><path fill="#FBBC05" d="M10.5 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.3.8-4.7l-7.8-6C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.8-6z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.3-5.7c-2 1.4-4.7 2.3-8.6 2.3-6.3 0-11.6-4.2-13.5-9.9l-7.8 6C6.6 42.6 14.6 48 24 48z"/></svg>Entrar com Google</button>
-      <div style="color:var(--soft);font-size:14px">Primeiro acesso</div>
+      <div style="color:var(--soft);font-size:14px">ou entre com usuário e senha</div>
       <input class="in" id="lUser" placeholder="Usuário" autocomplete="username" autocapitalize="none">
       <input class="in" id="pin" type="password" inputmode="numeric" placeholder="Senha" autocomplete="current-password">
       <button class="b" id="pinGo">Entrar</button>
@@ -227,6 +227,12 @@ body.adm #loja{display:none}body.adm #gestao{display:block}
       <p style="margin:0">Bem-vinda! Para sua segurança, conecte agora sua conta Google.</p>
       <p style="margin:0;color:var(--soft);font-size:14px">Depois disso você vai entrar sempre com o Google, e a senha inicial deixa de funcionar.</p>
       <button class="b" id="linkGo">Conectar minha conta Google</button>
+    </div>
+    <div id="lkPw" hidden style="display:grid;gap:12px">
+      <p style="margin:0">Primeiro acesso: crie a sua senha.</p>
+      <input class="in" id="np1" type="password" placeholder="Nova senha (mínimo 4 caracteres)" autocomplete="new-password">
+      <input class="in" id="np2" type="password" placeholder="Repita a nova senha" autocomplete="new-password">
+      <button class="b" id="npGo">Salvar senha e entrar</button>
     </div>
     <div class="err" id="pinErr"></div>
   </div>
@@ -345,7 +351,7 @@ D.cfg={...DEF.cfg,...D.cfg};
 let bag=[];try{bag=JSON.parse(localStorage.getItem(BAGK))||[]}catch(e){}
 /* Firebase: todos leem, só a Luciana grava */
 const FBC={apiKey:"AIzaSyDjOVrZ342WPhSMb3bJvU3ibVF1AlEyxhk",authDomain:"luciana-jardim.firebaseapp.com",projectId:"luciana-jardim",storageBucket:"luciana-jardim.firebasestorage.app",messagingSenderId:"450180792563",appId:"1:450180792563:web:941858b17a1a2765b93786"};
-const ADM='admin@luciana-jardim.app',pw=p=>'LJcat#'+p+'#2026';
+const ADM='admin@luciana-jardim.app',ADM2='administradora@luciana-jardim.app',ADMS=[ADM,ADM2],pw=p=>'LJcat#'+p+'#2026';
 let fb=null,db=null,fa=null,seeded=false,last={};
 try{fb=firebase.initializeApp(FBC);db=firebase.firestore();fa=firebase.auth()}catch(e){console.warn('firebase',e)}
 const pj=p=>JSON.stringify(p);
@@ -499,17 +505,17 @@ $('#bagList').addEventListener('click',e=>{const t=e.target.closest('[data-bq]')
 function ask(msg,okTxt,fn){$('#cBox').innerHTML=`<p style="margin:0 0 18px;font-size:17px">${esc(msg)}</p><div class="row" style="justify-content:flex-end"><button class="b alt" data-close>Cancelar</button><button class="b del" id="cOk">${esc(okTxt)}</button></div>`;$('#cOk').onclick=()=>{close('#ovC');fn()};open('#ovC')}
 
 /* gestão */
-let tab='prod',edit=null,auth=false,needLink=false;
+let tab='prod',edit=null,auth=false,needLink=false,needPw=false;
 function goAdm(v){document.body.classList.toggle('adm',v);$('#admLbl').textContent=v?'Ver loja':'Gestão';if(v){lockView()}else renderVit();scrollTo(0,0);
   try{history.replaceState(null,'',v?'#gestao':location.pathname+location.search)}catch(e){}}
 $('#btnAdm').onclick=()=>goAdm(!document.body.classList.contains('adm'));
 $('#toHome').onclick=e=>{e.preventDefault();goAdm(false)};
-function lockView(){const ok=auth&&!needLink;$('#gLock').hidden=ok;$('#gIn').hidden=!ok;$('#lkForm').hidden=auth;$('#lkLink').hidden=!(auth&&needLink);if(ok)renderPane()}
+function lockView(){const ok=auth&&!needLink&&!needPw;$('#gLock').hidden=ok;$('#gIn').hidden=!ok;$('#lkForm').hidden=auth;$('#lkLink').hidden=!(auth&&needLink);$('#lkPw').hidden=!(auth&&needPw&&!needLink);if(ok)renderPane()}
 const err=m=>$('#pinErr').textContent=m;
 const gp=()=>new firebase.auth.GoogleAuthProvider();
 fa&&fa.onAuthStateChanged(async u=>{
-  if(u&&u.email!==ADM){err('Essa conta Google não tem acesso à gestão.');await fa.signOut();return}
-  auth=!!u;needLink=!!u&&!u.providerData.some(p=>p.providerId==='google.com');
+  if(u&&!ADMS.includes(u.email)){err('Essa conta Google não tem acesso à gestão.');await fa.signOut();return}
+  auth=!!u;needLink=!!u&&u.email===ADM&&!u.providerData.some(p=>p.providerId==='google.com');if(!u)needPw=false;
   if(auth&&!seeded){await load();if(!seeded){save();await saving}}
   if(document.body.classList.contains('adm'))lockView();
 });
@@ -517,10 +523,13 @@ fa&&fa.getRedirectResult().catch(e=>err(msgOf(e)));
 const msgOf=e=>{const c=String(e&&e.code||'');if(c.includes('popup-closed')||c.includes('cancelled'))return '';if(c.includes('credential-already-in-use')||c.includes('already-linked'))return 'Essa conta Google já está ligada a outro acesso. Use outra conta.';if(c.includes('network'))return 'Sem internet. Tente de novo.';return 'Não deu certo. Tente de novo.'};
 const tryPin=async()=>{err('');if(!fa)return err('Sem conexão com o servidor.');
   const u=$('#lUser').value.trim().toLowerCase(),p=$('#pin').value;
-  if(u!=='luciana'||!p)return err('Usuário ou senha incorretos.');
-  try{await fa.signInWithEmailAndPassword(ADM,pw(p))}
+  const em=u==='luciana'?ADM:u==='administradora'?ADM2:null;
+  if(!em||!p)return err('Usuário ou senha incorretos.');
+  if(em===ADM2&&p==='1234')needPw=true;
+  try{await fa.signInWithEmailAndPassword(em,pw(p))}
   catch(e){
-    if(p==='1234'){try{await fa.createUserWithEmailAndPassword(ADM,pw(p));return}catch(e2){}}
+    if(p==='1234'){try{await fa.createUserWithEmailAndPassword(em,pw(p));return}catch(e2){}}
+    needPw=false;
     err(String(e.code).includes('too-many')?'Muitas tentativas. Espere alguns minutos.':'Usuário ou senha incorretos.')}
   $('#pin').value=''};
 $('#gGo').onclick=async()=>{err('');try{await fa.signInWithPopup(gp())}catch(e){if(String(e.code).includes('popup-blocked'))return fa.signInWithRedirect(gp());err(msgOf(e))}};
@@ -528,6 +537,12 @@ $('#linkGo').onclick=async()=>{err('');const u=fa.currentUser;if(!u)return;
   try{await u.linkWithPopup(gp())}catch(e){if(String(e.code).includes('popup-blocked'))return u.linkWithRedirect(gp());return err(msgOf(e))}
   try{await u.unlink('password')}catch(e){}
   await u.reload();needLink=false;toast('Conta Google conectada!');lockView()};
+async function setPw(a,b){
+  if(a.length<4)throw 'A senha precisa ter pelo menos 4 caracteres.';
+  if(a!==b)throw 'As duas senhas não são iguais.';
+  if(a==='1234')throw 'Escolha uma senha diferente de 1234.';
+  await fa.currentUser.updatePassword(pw(a))}
+$('#npGo').onclick=async()=>{err('');try{await setPw($('#np1').value,$('#np2').value);needPw=false;$('#np1').value=$('#np2').value='';toast('Senha criada!');lockView()}catch(e){err(typeof e==='string'?e:String(e.code).includes('recent')?'Saia e entre de novo para trocar a senha.':'Não deu certo. Tente de novo.')}};
 $('#lUser').onkeydown=e=>{if(e.key==='Enter')$('#pin').focus()};
 $('#pinGo').onclick=tryPin;$('#pin').onkeydown=e=>{if(e.key==='Enter')tryPin()};
 document.querySelector('.tabs').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;tab=b.dataset.t;edit=null;renderPane()};
@@ -568,7 +583,8 @@ function renderPane(){
     P.innerHTML=`<div class="box"><h3>Contato</h3><label class="f">WhatsApp que recebe os pedidos (com DDD)<input class="in" id="cWa" inputmode="tel" value="${esc(fmtTel(D.cfg.wa))}"></label><label class="f">Instagram (sem @)<input class="in" id="cIg" value="${esc(D.cfg.ig)}"></label></div>
     <div class="box"><h3>Foto do banner</h3><div class="row" style="align-items:flex-end"><div class="hfoto" style="width:120px;border-width:3px;box-shadow:none;justify-self:start"><img id="cFotoV" alt="Foto do banner"></div><div style="display:grid;gap:8px"><label class="b alt" style="cursor:pointer">Trocar foto<input type="file" accept="image/*" id="cFoto" hidden></label>${D.cfg.foto?'<button class="sb" id="cFotoR">Voltar à foto original</button>':''}</div></div></div>
     <div class="box"><h3>Texto de abertura</h3><label class="f">Título<input class="in" id="cHt" value="${esc(D.cfg.heroT)}"></label><label class="f">Frase<textarea class="in" id="cHp">${esc(D.cfg.heroP)}</textarea></label></div>
-    <div class="box"><h3>Acesso à gestão</h3><span style="color:var(--soft)">Você entra com a conta Google: <b id="gMail"></b></span></div>
+    <div class="box" id="accG"><h3>Acesso à gestão</h3><span style="color:var(--soft)">Você entra com a conta Google: <b id="gMail"></b></span><span style="color:var(--soft);font-size:14px">A administradora entra com o usuário <b>administradora</b> e a senha dela.</span></div>
+    <div class="box" id="accP"><h3>Trocar minha senha</h3><input class="in" id="cp1" type="password" placeholder="Nova senha" autocomplete="new-password"><input class="in" id="cp2" type="password" placeholder="Repita a nova senha" autocomplete="new-password"><button class="b alt" id="cpGo">Trocar senha</button></div>
     <button class="b" id="cSave" style="margin-bottom:24px">Salvar configurações</button>
     <div class="box"><h3>Cópia de segurança</h3><span style="color:var(--soft)">Copie o código abaixo e guarde (no WhatsApp ou e-mail). Para restaurar ou passar para outro aparelho, cole o código e toque em Restaurar.</span>
     <div class="row"><button class="b alt" id="bkCopy">Copiar cópia de segurança</button></div>
@@ -579,7 +595,8 @@ function renderPane(){
     const fr=$('#cFotoR');if(fr)fr.onclick=()=>{D.cfg.foto=null;save();renderPane();toast('Foto original de volta')};
     $('#cSave').onclick=()=>{const wa=$('#cWa').value.replace(/\D/g,'');if(wa.length<10)return toast('WhatsApp inválido');D.cfg.wa=wa.startsWith('55')&&wa.length>11?wa:'55'+wa;D.cfg.ig=$('#cIg').value.replace('@','').trim();D.cfg.heroT=$('#cHt').value.trim()||DEF.cfg.heroT;D.cfg.heroP=$('#cHp').value.trim();
       if(save())toast('Configurações salvas')};
-    {const u=fa&&fa.currentUser,g=u&&u.providerData.find(p=>p.providerId==='google.com');$('#gMail').textContent=g?g.email:'—'}
+    {const u=fa&&fa.currentUser,g=u&&u.providerData.find(p=>p.providerId==='google.com');$('#gMail').textContent=g?g.email:'—';const isA=u&&u.email===ADM2;$('#accG').hidden=isA;$('#accP').hidden=!isA}
+    $('#cpGo').onclick=async()=>{try{await setPw($('#cp1').value,$('#cp2').value);$('#cp1').value=$('#cp2').value='';toast('Senha trocada')}catch(e){toast(typeof e==='string'?e:String(e.code).includes('recent')?'Saia e entre de novo para trocar a senha.':'Não deu certo. Tente de novo.')}};
     $('#bkCopy').onclick=async()=>{const t=JSON.stringify(D);try{await navigator.clipboard.writeText(t);toast('Cópia copiada')}catch(e){$('#bkTxt').value=t;$('#bkTxt').select();toast('Selecione e copie o texto')}};
     $('#bkLoad').onclick=()=>{try{const n=JSON.parse($('#bkTxt').value);if(!n.cats||!n.prods)throw 0;ask('Substituir o catálogo atual por esta cópia?','Restaurar',()=>{D=n;D.cfg={...DEF.cfg,...D.cfg};save();renderPane();toast('Catálogo restaurado')})}catch(e){toast('Código inválido')}};
     $('#logout').onclick=async()=>{try{await fa.signOut()}catch(e){}goAdm(false)};
